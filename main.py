@@ -16,7 +16,7 @@ SOURCE_2 = -1003748343664
 TARGET_2 = -1003784582566
 
 # 🆕 COMMON TARGET
-TARGET_3 = -1003154697036
+TARGET_3 = -1003154697036   # 👈 NEW TARGET ID
 
 # 🏷 NAMES (For TXT / Non-ZIP files)
 BASENAME = "GOOD HOTMAIL"
@@ -28,19 +28,13 @@ SOURCE2_TARGET3_NAME = "TRIDENT CLOUD MIX"
 
 # 📦 ZIP NAMES
 SOURCE1_ZIP_NAME = "COUNTRY_SORTED HOTMAIL"
-SOURCE1_COOKIES_ZIP_NAME = "VAULT HOTMAIL COOKIES"
-SOURCE1_TARGET3_COOKIES_ZIP_NAME = "TRIDENT HOTMAIL COOKIES"
 SOURCE2_ZIP_NAME = "COUNTRY_SORTED MIX"
-
-# 🍪 COOKIE KEYWORDS
-COOKIE_KEYWORDS = ["cookies", "cookie", "cokkie", "cokkies"]
 
 # 📁 COUNTER FILE
 COUNTER_FILE = "counter.txt"
 
-# 🔐 LOCK & DUPLICATE GUARD
+# 🔐 LOCK
 file_lock = asyncio.Lock()
-PROCESSED_MSG_IDS = set()
 
 # 🔢 Load counter
 def load_counter():
@@ -56,47 +50,25 @@ def save_counter(value):
 
 async def main():
     client = TelegramClient(StringSession(SESSION_STRING), api_id, api_hash)
+
     await client.start()
 
     counter = load_counter()
+
     print(f"🚀 Bot started with StringSession, counter = {counter}")
 
     # =========================
-    # SOURCE 1 (Hotmail & Hotmail Cookies)
+    # SOURCE 1
     # =========================
     @client.on(events.NewMessage(chats=SOURCE_1))
     async def handler1(event):
+
         nonlocal counter
 
         if not event.file:
             return
 
-        orig_name = (event.file.name or "").lower()
-        caption = (event.raw_text or "").lower()
-        full_text = f"{orig_name} {caption}"
-
-        # Sirf .txt aur .zip hi allow hongi
-        if not (orig_name.endswith(".txt") or orig_name.endswith(".zip")):
-            print(f"⛔ Source1 Skipped (Only TXT/ZIP allowed): {orig_name}")
-            return
-
-        is_cookies = any(ck in full_text for ck in COOKIE_KEYWORDS)
-
-        # Agar cookies keyword hai toh sirf .zip forward hogi
-        if is_cookies and not orig_name.endswith(".zip"):
-            print(f"⛔ Source1 Skipped (Cookies must be ZIP): {orig_name}")
-            return
-
         async with file_lock:
-            # Duplicate event check (Ek message sirf 1 baar process hoga)
-            msg_key = (event.chat_id, event.message.id)
-            if msg_key in PROCESSED_MSG_IDS:
-                print(f"🔁 Source1 Skipped Duplicate Event: Msg {event.message.id}")
-                return
-            PROCESSED_MSG_IDS.add(msg_key)
-            if len(PROCESSED_MSG_IDS) > 5000:
-                PROCESSED_MSG_IDS.clear()
-
             file_path = None
             try:
                 file_path = await event.download_media()
@@ -107,38 +79,35 @@ async def main():
                 is_zip = ext.lower() == ".zip"
 
                 if is_zip:
-                    if is_cookies:
-                        # SIRF COOKIES ZIP BLOCK CHALEGA
-                        final_name = f"{SOURCE1_COOKIES_ZIP_NAME}{ext}"
-                        target3_name = f"{SOURCE1_TARGET3_COOKIES_ZIP_NAME}{ext}"
-                    else:
-                        # SIRF NORMAL HOTMAIL ZIP BLOCK CHALEGA
-                        final_name = f"{SOURCE1_ZIP_NAME}{ext}"
-                        target3_name = f"{SOURCE1_ZIP_NAME}{ext}"
+                    # ZIP FILE SYSTEM
+                    final_name = f"{SOURCE1_ZIP_NAME}{ext}"
+                    target3_name = f"{SOURCE1_ZIP_NAME}{ext}"
                 else:
-                    # TXT FILE SYSTEM
+                    # TXT FILE SYSTEM (Untouched)
                     counter += 1
                     save_counter(counter)
                     final_name = f"{BASENAME} {counter}{ext}"
                     target3_name = f"{SOURCE1_TARGET3_NAME}{ext}"
 
                 # TARGET 1
-                final_path = os.path.join(os.path.dirname(file_path), final_name)
+                final_path = os.path.join(
+                    os.path.dirname(file_path),
+                    final_name
+                )
                 os.rename(file_path, final_path)
                 file_path = final_path
                 await client.send_file(TARGET_1, final_path)
 
                 # TARGET 3
-                if target3_name != final_name:
-                    target3_path = os.path.join(os.path.dirname(final_path), target3_name)
-                    os.rename(final_path, target3_path)
-                    file_path = target3_path
-                else:
-                    target3_path = final_path
-
+                target3_path = os.path.join(
+                    os.path.dirname(final_path),
+                    target3_name
+                )
+                os.rename(final_path, target3_path)
+                file_path = target3_path
                 await client.send_file(TARGET_3, target3_path)
 
-                print(f"✅ Source1: '{final_name}' -> Target 1 & '{target3_name}' -> Target 3")
+                print(f"✅ Source1: {final_name} -> Target 1 & {target3_name} -> Target 3")
 
             except Exception as e:
                 print("❌ Source1 Error:", e)
@@ -151,30 +120,15 @@ async def main():
                         pass
 
     # =========================
-    # SOURCE 2 (Mix)
+    # SOURCE 2
     # =========================
     @client.on(events.NewMessage(chats=SOURCE_2))
     async def handler2(event):
+
         if not event.file:
             return
 
-        orig_name = (event.file.name or "").lower()
-
-        # Sirf .txt aur .zip hi allow hongi
-        if not (orig_name.endswith(".txt") or orig_name.endswith(".zip")):
-            print(f"⛔ Source2 Skipped (Only TXT/ZIP allowed): {orig_name}")
-            return
-
         async with file_lock:
-            # Duplicate event check
-            msg_key = (event.chat_id, event.message.id)
-            if msg_key in PROCESSED_MSG_IDS:
-                print(f"🔁 Source2 Skipped Duplicate Event: Msg {event.message.id}")
-                return
-            PROCESSED_MSG_IDS.add(msg_key)
-            if len(PROCESSED_MSG_IDS) > 5000:
-                PROCESSED_MSG_IDS.clear()
-
             file_path = None
             try:
                 file_path = await event.download_media()
@@ -185,31 +139,33 @@ async def main():
                 is_zip = ext.lower() == ".zip"
 
                 if is_zip:
-                    # MIX ZIP FILE SYSTEM
+                    # ZIP FILE SYSTEM
                     final_name = f"{SOURCE2_ZIP_NAME}{ext}"
                     target3_name = f"{SOURCE2_ZIP_NAME}{ext}"
                 else:
-                    # MIX TXT FILE SYSTEM
+                    # TXT FILE SYSTEM (Untouched)
                     final_name = f"{FIXED_NAME}{ext}"
                     target3_name = f"{SOURCE2_TARGET3_NAME}{ext}"
 
                 # TARGET 2
-                final_path = os.path.join(os.path.dirname(file_path), final_name)
+                final_path = os.path.join(
+                    os.path.dirname(file_path),
+                    final_name
+                )
                 os.rename(file_path, final_path)
                 file_path = final_path
                 await client.send_file(TARGET_2, final_path)
 
                 # TARGET 3
-                if target3_name != final_name:
-                    target3_path = os.path.join(os.path.dirname(final_path), target3_name)
-                    os.rename(final_path, target3_path)
-                    file_path = target3_path
-                else:
-                    target3_path = final_path
-
+                target3_path = os.path.join(
+                    os.path.dirname(final_path),
+                    target3_name
+                )
+                os.rename(final_path, target3_path)
+                file_path = target3_path
                 await client.send_file(TARGET_3, target3_path)
 
-                print(f"✅ Source2: '{final_name}' -> Target 2 & '{target3_name}' -> Target 3")
+                print(f"✅ Source2: {final_name} -> Target 2 & {target3_name} -> Target 3")
 
             except Exception as e:
                 print("❌ Source2 Error:", e)
